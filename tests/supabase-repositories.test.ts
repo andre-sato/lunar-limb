@@ -251,3 +251,15 @@ describe('profiles.ensure (§25)', () => {
 		await expect(profiles.ensure(client, 'u1')).rejects.toMatchObject({ code: 'forbidden' });
 	});
 });
+
+describe('profiles.updateCurrent sem sessão', () => {
+	it('falha com um código que o chamador reconhece', async () => {
+		// Um `Error` cru não tem `code`, cai no ramo desconhecido de quem mapeia
+		// erro para status, e "não está logado" chega ao cliente como 500.
+		const client = { auth: { getUser: async () => ({ data: { user: null } }) } } as never;
+
+		await expect(profiles.updateCurrent(client, { display_name: 'Ana' })).rejects.toMatchObject({
+			code: 'forbidden',
+		});
+	});
+});

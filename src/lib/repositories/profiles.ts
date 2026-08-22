@@ -8,7 +8,7 @@
 
 import type { LunarSupabaseClient } from '../supabase/server';
 import type { Profile } from '../supabase/types';
-import { notConfigured, toRepositoryError, unwrap } from './shared';
+import { RepositoryError, notConfigured, toRepositoryError, unwrap } from './shared';
 
 const TABLE = 'profiles';
 
@@ -91,7 +91,10 @@ export async function updateCurrent(
 	if (!client) throw notConfigured();
 
 	const { data: auth } = await client.auth.getUser();
-	if (!auth.user) throw new Error('Sem sessão para atualizar o profile.');
+	// `RepositoryError`, e não um `Error` cru: quem chama distingue os casos pelo
+	// `code`. Um erro sem `code` cai no ramo desconhecido e vira 500 — "não está
+	// logado" relatado como falha do servidor.
+	if (!auth.user) throw new RepositoryError('forbidden', 'Sem sessão para atualizar o profile.');
 
 	return unwrap(
 		await client.from(TABLE).update(patch).eq('id', auth.user.id).select().single()

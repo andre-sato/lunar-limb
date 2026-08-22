@@ -137,11 +137,31 @@ git status --porcelain src/content src/config
 Criar página pelo editor também gera os espelhos `en/` e `es/` — apague os três,
 não só o que você criou.
 
-## Falha conhecida, anterior a este trabalho
+## Fim de linha no Windows — resolvido, mas a cópia de trabalho pode ficar para trás
 
-`tests/asyncapi.test.ts > corresponde ao arquivo comitado` falha em checkout
-Windows: o arquivo comitado é LF, o gerado sai CRLF. Não é regressão, e não
-acontece no CI Linux.
+`tests/asyncapi.test.ts > corresponde ao arquivo comitado` já falhou em checkout
+Windows, e a causa não era a que parecia: o blob comitado sempre foi LF, e quem
+tinha CRLF era só o arquivo em disco, convertido pelo `core.autocrlf=true` do
+Git for Windows.
+
+O `.gitattributes` (`* text=auto eol=lf`) fechou o caso para todo checkout novo.
+O que ele **não** faz é reescrever uma cópia de trabalho que já existia antes
+dele — nela o arquivo continua CRLF, e o teste continua vermelho sem que haja
+nada de errado no repositório.
+
+Confirme de que lado está o CRLF antes de investigar o gerador:
+
+```bash
+git show :src/content/docs/api-reference/streetlights-kafka.md | od -c | head -1
+```
+
+Na saída do blob cada linha termina só em LF; na do arquivo em disco vem um CR
+antes de cada LF. Quando é esse o caso, o repositório está certo e quem está
+atrasada é a cópia local. Renove o arquivo e o teste passa:
+
+```bash
+rm src/content/docs/api-reference/streetlights-kafka.md && git checkout -- src/content/docs/api-reference/streetlights-kafka.md
+```
 
 ## Instância de verificação, à mão
 

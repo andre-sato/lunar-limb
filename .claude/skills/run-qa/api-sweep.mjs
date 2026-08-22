@@ -98,6 +98,23 @@ async function waitFor(url, attempts = 60) {
 	return false;
 }
 
+/**
+ * Encerra o servidor em segundo plano pelo próprio gerenciador do projeto.
+ *
+ * É o `astro dev stop` que o CLAUDE.md documenta. Falha em silêncio de
+ * propósito: se não havia servidor a parar, não há nada a relatar.
+ */
+function stopDevServer() {
+	return new Promise((resolve) => {
+		const stop = spawn('npx', ['astro', 'dev', 'stop'], {
+			stdio: 'ignore',
+			shell: process.platform === 'win32',
+		});
+		stop.on('close', () => resolve());
+		stop.on('error', () => resolve());
+	});
+}
+
 async function main() {
 	const json = process.argv.includes('--json');
 	const existingPort = arg('--port');
@@ -196,7 +213,14 @@ async function main() {
 		return findings.length === 0 ? 0 : 1;
 	} finally {
 		if (server) {
+			// `server.kill()` mata o `npx`, não o servidor: o `astro dev` deste
+			// projeto se destaca para segundo plano (veja o CLAUDE.md), e o
+			// processo que atende as requisições sobrevive ao pai. O que sobrava
+			// era um servidor apontando para um `PORTAL_DATA_DIR` recém-apagado, e
+			// a varredura seguinte nem subia — o gerenciador recusa um segundo
+			// servidor com "Dev server already running".
 			server.kill();
+			await stopDevServer();
 			await rm(DATA_DIR, { recursive: true, force: true }).catch(() => {});
 		}
 	}

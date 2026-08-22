@@ -1,26 +1,19 @@
 ---
 import PortalShell from '../layouts/PortalShell.astro';
+import { safeNextPath } from '../lib/auth/next-url';
 
 export const prerender = false;
 
+// O destino é saneado uma vez e usado nos dois caminhos: o redirecionamento de
+// quem já está autenticado e o campo que o script de envio lê depois do login.
+// `safeNextPath` resolve o valor contra a origem do site em vez de conferir o
+// prefixo da string — ver `src/lib/auth/next-url.ts` para o porquê.
+const next = safeNextPath(Astro.url.searchParams.get('next'), Astro.url);
+
 // Quem já está autenticado não tem o que fazer aqui.
 if (Astro.locals.user) {
-	const next = Astro.url.searchParams.get('next');
-	return Astro.redirect(isSafeNext(next) ? next! : '/', 302);
+	return Astro.redirect(next, 302);
 }
-
-/**
- * Só aceita caminhos internos. Sem esta checagem, `?next=https://evil.example`
- * transformaria o login numa página de redirecionamento aberto — útil para
- * phishing, porque o link começa no domínio legítimo.
- */
-function isSafeNext(value: string | null): boolean {
-	if (!value) return false;
-	return value.startsWith('/') && !value.startsWith('//');
-}
-
-const nextParam = Astro.url.searchParams.get('next');
-const next = isSafeNext(nextParam) ? nextParam! : '/';
 ---
 
 <PortalShell title="Entrar">

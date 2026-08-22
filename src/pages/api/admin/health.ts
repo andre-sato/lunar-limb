@@ -31,7 +31,15 @@ export const GET: APIRoute = async ({ url, locals }) => {
 		// Histórico e saúde de página são consultas baratas e específicas; separá-las
 		// evita refazer a análise inteira só para desenhar um gráfico (§12, §17).
 		const days = url.searchParams.get('history');
-		if (days) return jsonResponse(await documentationHealth.getHistory({ days: Number.parseInt(days, 10) || 30 }), 200);
+		if (days) {
+			// Preso a uma janela válida, como em `observability.ts` e `graph.ts`. Sem
+			// o piso, `?history=-5` vira uma janela que termina no futuro e o
+			// filtro devolve lista vazia — um histórico inexistente relatado como
+			// histórico vazio, que é a confusão que a ADR-0008 pede para evitar.
+			const parsed = Number.parseInt(days, 10);
+			const window = Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 365) : 30;
+			return jsonResponse(await documentationHealth.getHistory({ days: window }), 200);
+		}
 
 		const page = url.searchParams.get('page');
 		if (page) {
