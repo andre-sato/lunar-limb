@@ -1,0 +1,117 @@
+# Portão do banco (§36).
+#
+# Sobe um Supabase local no runner, aplica as migrations do zero, roda os testes
+# de RLS dentro do Postgres e só então deixa o restante do pipeline seguir.
+#
+# A ordem importa e é a da spec: migration → RLS → testes → lint/typecheck. Um
+# teste de aplicação que rode antes da validação de RLS pode passar por um
+# caminho que a policy fecharia, e aí o que se mediu foi a aplicação, não o
+# isolamento.
+#
+# Este workflow **não faz deploy**. Aplicar migrations em produção é decisão de
+# quem opera, e um `db push` automático a partir de um merge é a forma mais
+# rápida de perder dado operacional — que, ao contrário do conteúdo, não está no
+# Git (§29).
+
+name: Banco de dados
+
+on:
+  push:
+    branches: [master, main]
+    paths:
+      - 'supabase/**'
+      - 'src/lib/supabase/**'
+      - 'src/lib/repositories/**'
+      - 'tests/supabase-*.test.ts'
+      - '.github/workflows/database.yml'
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'src/lib/supabase/**'
+      - 'src/lib/repositories/**'
+      - 'tests/supabase-*.test.ts'
+      - '.github/workflows/database.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  schema:
+    name: Migrations, RLS e tipos
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Instalar o Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # 1. PostgreSQL/Supabase local.
+      #
+      # `--exclude` deixa de fora o que este portão não usa. Cada container a
+      # menos são segundos a menos em toda execução — e o runner do GitHub tem
+      # Docker, mas não tem pressa.
+      - name: Subir o Supabase local
+        run: supabase start --exclude studio,realtime,imgproxy,edge-runtime,logflare,vector
+
+      # 2. Migrations aplicadas do zero.
+      #
+      # `db reset` derruba e reconstrói a partir de supabase/migrations/. É o
+      # que prova o que §29 promete: as migrations no Git bastam para
+      # reconstruir o schema inteiro.
+      - name: Aplicar as migrations
+        run: supabase db reset --no-seed
+
+      # 3 e 4. Testes de RLS, dentro do Postgres.
+      #
+      # Inclui o cenário obrigatório de isolamento multi-tenant de §34.
+      - name: Testar as policies de RLS
+        run: supabase test db
+
+      # 5. Tipos em dia com o schema.
+      #
+      # Camada derivada nunca é fonte de verdade (ADR-0005), e a que envelhece
+      # em silêncio é pior do que a ausente: ela faz o compilador aprovar uma
+      # consulta que o banco recusa.
+      - name: Verificar os tipos gerados
+        run: |
+          npm run db:types
+          if ! git diff --quiet -- src/lib/supabase/database.types.ts; then
+            echo "::error::src/lib/supabase/database.types.ts está fora de sincronia com as migrations."
+            echo "Rode 'npm run db:types' e commite o resultado."
+            git diff -- src/lib/supabase/database.types.ts
+            exit 1
+          fi
+
+      - name: Testes de unidade
+        run: npm test
+
+      # `astro check` e não `tsc` direto: o tsconfig do projeto inclui `**/*`, o
+      # que arrasta os tipos de dentro de node_modules para dentro do check. O
+      # `astro check` é o portão que o projeto já usa.
+      - name: Type check
+        run: npm run check
+
+      # Diagnóstico só quando algo falhou: em execução verde, o log do Postgres
+      # é ruído que ninguém lê.
+      - name: Logs do banco (em caso de falha)
+        if: failure()
+        run: supabase logs db || true
+
+      - name: Derrubar o Supabase local
+        if: always()
+        run: supabase stop --no-backup || true

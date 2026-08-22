@@ -34,7 +34,14 @@
 		"sdk": "tsx scripts/sdk.ts",
 		"docs:asyncapi": "tsx scripts/asyncapi-to-docs.ts",
 		"build:pages": "tsx scripts/build-pages.ts",
-		"user:create": "tsx scripts/create-user.ts"
+		"user:create": "tsx scripts/create-user.ts",
+		"db:start": "supabase start",
+		"db:stop": "supabase stop",
+		"db:reset": "supabase db reset",
+		"db:migrate": "supabase migration up",
+		"db:types": "supabase gen types typescript --local --schema public > src/lib/supabase/database.types.ts",
+		"db:test": "supabase test db",
+		"db:prune": "tsx scripts/db-prune.ts"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "^0.117.1",
@@ -44,6 +51,8 @@
 		"@astrojs/starlight-docsearch": "^0.7.0",
 		"@inox-tools/star-warp": "^2.0.0",
 		"@monaco-editor/react": "^4.7.0",
+		"@supabase/ssr": "^0.12.4",
+		"@supabase/supabase-js": "^2.112.3",
 		"astro": "^7.0.2",
 		"gray-matter": "^4.0.3",
 		"js-yaml": "^4.3.1",
@@ -73,6 +82,7 @@
 		"@types/js-yaml": "^4.0.9",
 		"@types/react": "^19.0.0",
 		"@types/react-dom": "^19.0.0",
+		"supabase": "^2.115.0",
 		"tsx": "^4.23.12",
 		"typescript": "^6.0.3",
 		"vitest": "^4.1.10"

@@ -28,3 +28,9 @@ data/
 
 # Especificações efetivas: derivadas dos overlays, reconstruídas pelo build.
 .generated/
+
+# Supabase local: estado do container, branches e temporários do CLI. As
+# migrations ficam versionadas (supabase/migrations/); o que o CLI gera na
+# máquina, não.
+supabase/.temp/
+supabase/.branches/

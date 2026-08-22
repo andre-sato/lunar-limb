@@ -63,6 +63,7 @@ Arquivos Markdown e MDX dentro de `src/content/docs/` são publicados automatica
 | `npm run api` | API Views: listar, construir as especificações efetivas e verificar. |
 | `npm run docs:asyncapi` | Gera páginas de referência a partir de especificações AsyncAPI. |
 | `npm run user:create` | Cria um usuário do portal (ver *Usuários e controle de acesso*). |
+| `npm run db:*` | Supabase local: `db:start`, `db:stop`, `db:reset`, `db:migrate`, `db:types`, `db:test`, `db:prune` (ver [docs/banco-de-dados.md](docs/banco-de-dados.md)). |
 
 > **Comece pelo [Manual completo](src/content/docs/guides/manual.mdx)** (publicado em `/guides/manual/`): recursos do portal e do editor, atalhos de teclado, fluxos de trabalho e casos de uso, com diagramas.
 
@@ -71,7 +72,10 @@ Arquivos Markdown e MDX dentro de `src/content/docs/` são publicados automatica
 - **[docs/arquitetura.md](docs/arquitetura.md)** — o portal nos níveis do
   [modelo C4](https://c4model.com/): contexto, contêineres, componentes e dois
   diagramas dinâmicos (o portão de pull request e o ciclo de self-healing).
-- **[docs/adr/](docs/adr/)** — 16 Architectural Decision Records. Cada uma
+- **[docs/banco-de-dados.md](docs/banco-de-dados.md)** — a camada de
+  persistência em nuvem: o que vive no Git e o que vive no Supabase, o modelo de
+  dados, as políticas de RLS e o ambiente local.
+- **[docs/adr/](docs/adr/)** — 22 Architectural Decision Records. Cada uma
   registra uma decisão, o que ela custou, o que foi descartado e — quando a
   decisão nasceu de um defeito observado — o defeito.
 

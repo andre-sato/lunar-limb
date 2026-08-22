@@ -1,0 +1,77 @@
+# Supabase local (§19, §20).
+#
+# O objetivo é que qualquer clone rode `npm run db:start` e tenha PostgreSQL,
+# Auth e Storage locais, sem depender do projeto remoto. O que estiver aqui vale
+# **só para o local**: o projeto Free em produção é configurado no painel.
+#
+# Os valores foram escolhidos para caber no Free Tier (§4) e para que a diferença
+# entre local e produção não esconda problema — um limite mais frouxo no local é
+# um bug que só aparece em produção.
+
+project_id = "lunar-limb"
+
+[api]
+enabled = true
+port = 54321
+# Só `public` é exposto pelo PostgREST. `auth` é do Supabase Auth e não deve
+# aparecer na API: expor `auth.users` colocaria a lista de e-mails do sistema a
+# um `select` de distância de qualquer um com a chave pública.
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+# Teto de linhas por requisição. Serve de rede para o caso de alguém esquecer o
+# `.range()` — §31 pede paginação, e `max_rows` é o que impede um `select` sem
+# ela de arrastar uma tabela de eventos inteira.
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+# Espelha a versão do Postgres do Supabase Free. Divergir aqui faz uma migration
+# passar no local e falhar no deploy.
+major_version = 17
+
+[db.pooler]
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+
+# Captura os e-mails de confirmação e de redefinição de senha localmente, em vez
+# de enviá-los. É o que permite testar o fluxo de §24 sem servidor de e-mail e
+# sem mandar mensagem para endereço de verdade num teste.
+[inbucket]
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+# §26: avatares e anexos. O teto baixo é deliberado — §4 proíbe binário grande, e
+# o Storage do Free Tier tem 1 GB no total.
+file_size_limit = "5MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:4321"
+additional_redirect_urls = ["http://localhost:4321"]
+# Uma hora de token de acesso, com refresh rotativo. O padrão do Supabase, e não
+# há motivo para afrouxá-lo.
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+# §24 e §32: mínimo de 8 caracteres, com exigência de maiúscula, minúscula e
+# dígito. O padrão do Supabase é 6 e sem exigência nenhuma.
+minimum_password_length = 8
+password_requirements = "lower_upper_letters_digits"
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+# **Só no local.** Em produção a confirmação de e-mail fica ligada: sem ela,
+# qualquer um cria conta com o endereço de outra pessoa. Aqui ela está desligada
+# para que um teste de integração não precise abrir caixa de entrada.
+enable_confirmations = false
+
+# Social login, SSO e demais provedores ficam fora desta primeira implementação
+# (§24, §38). Nenhum bloco [auth.external.*] aqui, de propósito.
