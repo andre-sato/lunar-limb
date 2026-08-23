@@ -7,6 +7,7 @@ import {
 	normalizeSidebar,
 	saveSidebar,
 	validateSidebar,
+	walk,
 } from '../../../lib/editor/sidebar';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -85,7 +86,14 @@ export const PUT: APIRoute = async ({ request, locals }) => {
 		actorId: locals.authUser?.id ?? 'desconhecido',
 		action: 'DOCUMENT_UPDATED',
 		targetId: 'src/config/sidebar.json',
-		metadata: { groups: config.guides.length, items: config.guides.reduce((sum, g) => sum + g.items.length, 0) },
+		metadata: {
+			groups: config.guides.length,
+			// A árvore inteira, não só o primeiro nível: com aninhamento, contar os
+			// itens de raiz faria a trilha registrar uma navegação encolhendo toda
+			// vez que alguém aninhasse uma página (ADR-0023).
+			items: config.guides.reduce((sum, group) => sum + walk(group.items).length, 0),
+			depth: Math.max(0, ...config.guides.flatMap((group) => walk(group.items).map((entry) => entry.depth))),
+		},
 	});
 
 	return json({

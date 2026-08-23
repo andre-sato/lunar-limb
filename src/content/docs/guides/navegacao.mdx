@@ -44,6 +44,31 @@ Dois efeitos que vieram junto e precisaram de decisão:
   reserva para páginas de capa — 1080px de linha na documentação. O CSS do
   projeto devolve a medida normal às páginas sem hero.
 
+## Páginas aninhadas
+
+Uma página pode ficar dentro de outra, até cinco níveis, e a hierarquia é
+montada na tela *Organizar a navegação* do editor. Ela vive em
+`src/config/sidebar.json`, versionada junto com o conteúdo — **aninhar não muda
+a URL de nada**. Uma página no terceiro nível continua em `/guides/sdk/`, porque
+o endereço vem do arquivo no disco e o aninhamento é só navegação.
+
+Duas consequências de forma, que valem saber antes de aninhar:
+
+- **A Starlight não tem entrada que seja link e tenha filhas.** Ela oferece link
+  ou grupo, e grupo não é clicável. Uma página com filhas vira um grupo com o
+  título dela, e a própria página é o primeiro item de dentro — por isso ela
+  aparece duas vezes na coluna, uma como cabeçalho e outra como link.
+- **O menu do topo continua achatado em dois níveis.** Uma página no nível 4
+  aparece lá como um link comum, sob o título do pai imediato. A profundidade é
+  real na barra lateral e achatada no topo, pela mesma razão da seção acima:
+  submenu dentro de submenu é ruim de operar com mouse e pior com teclado.
+
+O raciocínio inteiro, e as premissas da especificação que não valiam para este
+repositório, estão na
+[ADR-0023](https://github.com/andre-sato/lunar-limb/blob/master/docs/adr/0023-aninhamento-na-navegacao.md).
+
+## Sem JavaScript
+
 O menu funciona sem JavaScript: cada submenu é um `<details>`. O script só
 acrescenta o que o HTML não dá — fechar ao clicar fora, fechar com `Esc`
 devolvendo o foco, e manter um submenu aberto por vez.

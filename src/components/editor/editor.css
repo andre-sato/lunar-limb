@@ -2490,7 +2490,18 @@ body {
 	min-height: 24px;
 }
 
+/* O `li` só empilha: a linha arrastável é o `__row`, e as páginas aninhadas
+   ficam num `ul` irmão dele, dentro do mesmo `li`. Estilizar o `li` faria o
+   fundo da linha englobar a subárvore inteira. */
 .sidebar-organizer__group li {
+	display: block;
+}
+
+/* A indentação vem de `padding-inline-start` no elemento, calculado a partir do
+   nível — e não de uma margem no `ul` aninhado. A diferença aparece no arraste:
+   a linha inteira precisa continuar sendo alvo de soltura da borda esquerda à
+   direita, e uma margem tiraria o começo dela da área que recebe o cursor. */
+.sidebar-organizer__row {
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -2498,10 +2509,56 @@ body {
 	border-radius: 6px;
 	background: var(--bg-elevated, #16161d);
 	cursor: grab;
+	/* As bordas de soltura entram e saem; sem a transparente reservada aqui, a
+	   linha saltaria 2px toda vez que o cursor passasse por ela. */
+	border-block: 2px solid transparent;
 }
 
-.sidebar-organizer__group li:hover {
+.sidebar-organizer__row:hover {
 	background: var(--bg-elevated, #1f1f28);
+}
+
+.sidebar-organizer__row.is-dragging {
+	opacity: 0.4;
+}
+
+/* ------------------------------------------------ as três zonas de soltura
+ *
+ * Reordenar é uma linha entre duas páginas; aninhar é um contorno em volta de
+ * uma. As duas formas são diferentes de propósito: uma linha diz «vai para
+ * aqui, no meio», um contorno diz «vai para dentro disto». Distinguir só por
+ * cor deixaria as operações iguais para quem não distingue as duas cores.
+ */
+.sidebar-organizer__row.is-before {
+	border-block-start-color: var(--accent, #7aa2f7);
+}
+
+.sidebar-organizer__row.is-after {
+	border-block-end-color: var(--accent, #7aa2f7);
+}
+
+.sidebar-organizer__row.is-inside {
+	outline: 2px solid var(--accent, #7aa2f7);
+	outline-offset: -2px;
+	background: color-mix(in srgb, var(--accent, #7aa2f7) 14%, transparent);
+}
+
+/* Recusa: a mesma zona, em vermelho e tracejada. Tracejado porque a cor sozinha
+   não é sinal — e porque o cursor do navegador já mostra o «não pode» pelo
+   `dropEffect`, e os dois juntos não deixam dúvida. */
+.sidebar-organizer__row.is-rejected {
+	outline-style: dashed;
+	outline-color: var(--danger, #f7768e);
+	border-block-color: var(--danger, #f7768e);
+	background: color-mix(in srgb, var(--danger, #f7768e) 12%, transparent);
+	cursor: not-allowed;
+}
+
+.sidebar-organizer__drophint {
+	min-height: 1.2em;
+	margin: 0 0 8px;
+	font-size: 0.78rem;
+	opacity: 0.85;
 }
 
 .sidebar-organizer__handle {
@@ -2518,7 +2575,7 @@ body {
 	font-size: 0.85rem;
 }
 
-.sidebar-organizer__group li code {
+.sidebar-organizer__row code {
 	font-size: 0.7rem;
 	opacity: 0.55;
 	flex: none;

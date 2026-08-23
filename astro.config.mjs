@@ -22,6 +22,8 @@ import { describeConflicts } from './src/lib/glossary/index-build';
 import { remarkGlossary } from './src/lib/glossary/remark-glossary';
 import remarkAudience from './src/lib/adaptive/remark-audience';
 import { loadRegistry } from './src/lib/versions/load';
+import { normalizeSidebar } from './src/lib/editor/sidebar-validate';
+import { toStarlightItems } from './src/lib/nav/sidebar-items';
 
 // `monaco-vim` (Fase 5) importa caminhos internos como
 // `monaco-editor/esm/vs/editor/editor.api`. O campo `exports` do monaco-editor
@@ -32,6 +34,33 @@ const monacoEsmAlias = {
 	find: /^monaco-editor\/esm\/vs\/(.*)$/,
 	replacement: fileURLToPath(new URL('./node_modules/monaco-editor/esm/vs/$1', import.meta.url)),
 };
+
+/**
+ * O título de uma página, lido do frontmatter no disco (ADR-0023).
+ *
+ * Serve de rótulo para o grupo que a Starlight exige em volta de uma página com
+ * filhas. Vem do arquivo, e não de um campo em `sidebar.json`, porque um título
+ * copiado para dois lugares diverge no dia em que alguém renomeia a página — e
+ * o rótulo errado é o que apareceria na navegação.
+ *
+ * O espelho de idioma é parcial: `src/content/docs/en/` tem alguns arquivos, não
+ * todos. Quando o espelho não existe, a tradução simplesmente não é declarada, e
+ * a Starlight cai no rótulo em português — que é a verdade sobre aquela página.
+ */
+/** @type {import('./src/lib/nav/sidebar-items').ResolveTitle} */
+function pageTitles(slug) {
+	/** @param {string} prefix */
+	const read = (prefix) => {
+		for (const extension of ['.mdx', '.md']) {
+			const file = fileURLToPath(new URL(`./src/content/docs/${prefix}${slug}${extension}`, import.meta.url));
+			if (!existsSync(file)) continue;
+			return readFileSync(file, 'utf-8').match(/^title:\s*"?([^"\n]+)"?\s*$/m)?.[1]?.trim();
+		}
+		return undefined;
+	};
+
+	return { 'pt-BR': read('') ?? slug, en: read('en/'), es: read('es/') };
+}
 
 /**
  * Referência da API a partir de um arquivo OpenAPI (`starlight-openapi`).
@@ -335,12 +364,17 @@ export default defineConfig({
 					 * trocaria `/guides/sdk/` por `/guides/produto/sdk/` — e há links
 					 * internos, links externos e históricos de conversa apontando para os
 					 * caminhos atuais.
+					 *
+					 * Um item pode ter páginas aninhadas sob ele (ADR-0023). A Starlight
+					 * não tem entrada que seja link e tenha filhos, então o nó com filhos
+					 * vira um grupo com o título da página — a conversão está em
+					 * `src/lib/nav/sidebar-items.ts`, testada fora do build.
 					 */
-					items: sidebarGroups.guides.map((group) => ({
+					items: normalizeSidebar(sidebarGroups).guides.map((group) => ({
 						label: group.label['pt-BR'],
 						translations: { en: group.label.en, es: group.label.es },
 						collapsed: group.collapsed,
-						items: group.items,
+						items: toStarlightItems(group.items, pageTitles),
 					})),
 				},
 				{

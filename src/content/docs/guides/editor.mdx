@@ -84,8 +84,29 @@ Além do site publicado, o projeto inclui um editor Markdown/MDX interno em **`/
 ### Organizar a navegação (`Ctrl/Cmd + Shift + O`)
 
 Os guias aparecem na barra lateral em grupos, e a tela de organização reordena
-esses grupos — arrastando, ou pelos botões de subir, descer e trocar de grupo,
-que fazem o mesmo movimento por teclado.
+esses grupos — arrastando, ou pelos botões de mover, que fazem o mesmo movimento
+por teclado.
+
+Uma página também pode ficar **dentro** de outra. O arraste tem três zonas: a
+borda de cima solta antes, a de baixo solta depois, e o meio da linha aninha
+dentro da página sobrevoada. A linha mostra qual das três vai acontecer antes de
+você soltar — reordenar aparece como um traço entre duas páginas, aninhar como
+um contorno em volta de uma.
+
+Pelo teclado, os quatro botões de cada linha cobrem o mesmo: **↑** e **↓** trocam
+de posição sem mudar de nível, **⇥** aninha a página na irmã de cima e **⇤**
+recua um nível, pondo a página logo depois do pai. A separação é de propósito —
+um «descer» que às vezes aninha seria imprevisível justamente para quem não vê o
+resultado antes de ele acontecer.
+
+O limite é de **cinco níveis**, e a conta considera a subárvore inteira: mover
+uma página que tem netas para o nível 4 é recusado, porque as netas cairiam no
+6. Quando o destino é impossível — o próprio item, uma página que está dentro
+dele, ou fundo demais —, a linha fica vermelha e diz o motivo em vez de aceitar
+e falhar depois.
+
+Aninhar **não muda a URL de nada**. Uma página no nível 3 continua em
+`/guides/sdk/`; a hierarquia é da navegação, não do endereço.
 
 **Arrastar reordena a barra lateral, não os arquivos.** É a decisão que dá forma
 à tela: o caminho de uma página vem do disco, então mover `guides/sdk.mdx` para
@@ -95,7 +116,8 @@ muda URL nenhuma.
 
 A tela recusa salvar o que quebraria o portal: slug inexistente (a Starlight
 derruba o build inteiro por causa de um), página repetida em dois grupos, grupo
-vazio, e página que ficaria fora de todos os grupos — esta última some da
+vazio, página abaixo do quinto nível, e página que ficaria fora de todos os
+grupos — esta última some da
 navegação sem ninguém decidir isso. Quem quer uma página fora da barra declara
 `visible: false` no frontmatter, e aí ela não é acusada.
 

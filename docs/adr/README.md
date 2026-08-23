@@ -36,6 +36,7 @@ conjunto: que alguém já pensou nisso, com aqueles dados, e concluiu diferente.
 | [0020](0020-changelog-para-em-pull-request.md) | O changelog gerado para num pull request | Aceita |
 | [0021](0021-produto-particiona-a-navegacao.md) | Produto particiona a navegação, não o acesso | Aceita |
 | [0022](0022-supabase-para-estado-operacional.md) | Supabase para estado operacional e identidade | Proposta |
+| [0023](0023-aninhamento-na-navegacao.md) | Aninhamento de páginas na navegação, em dados | Proposta |
 
 ## Formato
 

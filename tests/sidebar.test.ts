@@ -9,12 +9,18 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { normalizeSidebar, validateSidebar, type SidebarConfig } from '../src/lib/editor/sidebar';
+import {
+	node,
+	normalizeSidebar,
+	serializeItems,
+	validateSidebar,
+	type SidebarConfig,
+} from '../src/lib/editor/sidebar-validate';
 
 const AVAILABLE = ['guides/a', 'guides/b', 'guides/c', 'guides/d'];
 
 function group(items: string[], label = 'Grupo'): SidebarConfig['guides'][number] {
-	return { label: { 'pt-BR': label, en: label, es: label }, collapsed: true, items };
+	return { label: { 'pt-BR': label, en: label, es: label }, collapsed: true, items: items.map((slug) => node(slug)) };
 }
 
 const codes = (config: SidebarConfig, available = AVAILABLE, hidden = new Set<string>()) =>
@@ -77,7 +83,9 @@ describe('validação da navegação', () => {
 
 	it('recusa grupo sem rótulo nos três idiomas', () => {
 		const config: SidebarConfig = {
-			guides: [{ label: { 'pt-BR': 'Só português', en: '', es: '' }, collapsed: true, items: AVAILABLE }],
+			guides: [
+				{ label: { 'pt-BR': 'Só português', en: '', es: '' }, collapsed: true, items: AVAILABLE.map((slug) => node(slug)) },
+			],
 		};
 		expect(codes(config)).toContain('SB-MISSING-LABEL');
 		expect(validateSidebar(config, AVAILABLE).valid).toBe(false);
@@ -102,7 +110,7 @@ describe('normalização do corpo recebido', () => {
 		});
 
 		expect(normalized).toEqual({
-			guides: [{ label: { 'pt-BR': 'A', en: 'A', es: 'A' }, collapsed: false, items: ['guides/a'] }],
+			guides: [{ label: { 'pt-BR': 'A', en: 'A', es: 'A' }, collapsed: false, items: [node('guides/a')] }],
 		});
 	});
 
@@ -110,7 +118,7 @@ describe('normalização do corpo recebido', () => {
 		const normalized = normalizeSidebar({
 			guides: [{ label: { 'pt-BR': 'A', en: 'A', es: 'A' }, items: ['guides/a', 42, null, { x: 1 }] }],
 		});
-		expect(normalized.guides[0].items).toEqual(['guides/a']);
+		expect(normalized.guides[0].items).toEqual([node('guides/a')]);
 	});
 
 	it('recolhido é o padrão quando não vem declarado', () => {
@@ -121,5 +129,113 @@ describe('normalização do corpo recebido', () => {
 	it('lança quando o corpo não traz a lista de grupos', () => {
 		expect(() => normalizeSidebar({})).toThrow();
 		expect(() => normalizeSidebar(null)).toThrow();
+	});
+});
+
+describe('navegação aninhada (ADR-0023)', () => {
+	it('enxerga a página aninhada e não a acusa de órfã', () => {
+		// A checagem de órfãs percorre a árvore. Se ela olhasse só o primeiro
+		// nível, aninhar uma página a marcaria como sumida — e a validação
+		// recusaria a gravação da operação que acabou de acontecer.
+		const config: SidebarConfig = {
+			guides: [
+				{
+					label: { 'pt-BR': 'G', en: 'G', es: 'G' },
+					collapsed: true,
+					items: [node('guides/a', [node('guides/b', [node('guides/c')])]), node('guides/d')],
+				},
+			],
+		};
+
+		const result = validateSidebar(config, AVAILABLE);
+		expect(result.orphans).toEqual([]);
+		expect(result.valid).toBe(true);
+	});
+
+	it('acusa duplicata entre um nível e outro', () => {
+		const config: SidebarConfig = {
+			guides: [
+				{
+					label: { 'pt-BR': 'G', en: 'G', es: 'G' },
+					collapsed: true,
+					items: [node('guides/a', [node('guides/b')]), node('guides/b'), node('guides/c'), node('guides/d')],
+				},
+			],
+		};
+		expect(codes(config)).toContain('SB-DUPLICATE');
+	});
+
+	it('recusa a página que passa do nível máximo', () => {
+		const slugs = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6'];
+		const deepest = slugs.reduceRight<ReturnType<typeof node>[]>((children, slug) => [node(slug, children)], []);
+
+		const config: SidebarConfig = {
+			guides: [{ label: { 'pt-BR': 'G', en: 'G', es: 'G' }, collapsed: true, items: deepest }],
+		};
+
+		const result = validateSidebar(config, slugs);
+		expect(result.valid).toBe(false);
+		expect(result.issues.filter((issue) => issue.code === 'SB-MAX-DEPTH')).toHaveLength(1);
+	});
+
+	it('conta o primeiro nível no aviso de grupo grande', () => {
+		// Aninhar é a saída para um grupo grande. Contar a árvore inteira faria o
+		// aviso continuar aceso depois de a pessoa ter resolvido o problema.
+		const many = Array.from({ length: 12 }, (_, index) => `guides/p${index}`);
+		const config: SidebarConfig = {
+			guides: [
+				{
+					label: { 'pt-BR': 'G', en: 'G', es: 'G' },
+					collapsed: true,
+					items: [node(many[0]!, many.slice(1).map((slug) => node(slug)))],
+				},
+			],
+		};
+
+		expect(codes(config, many)).not.toContain('SB-LARGE-GROUP');
+	});
+});
+
+describe('as duas formas do arquivo', () => {
+	it('lê tanto a string quanto o objeto com filhas', () => {
+		const normalized = normalizeSidebar({
+			guides: [
+				{
+					label: { 'pt-BR': 'A', en: 'A', es: 'A' },
+					items: ['guides/a', { slug: 'guides/b', children: ['guides/c'] }],
+				},
+			],
+		});
+
+		expect(normalized.guides[0].items).toEqual([node('guides/a'), node('guides/b', [node('guides/c')])]);
+	});
+
+	it('descarta o objeto sem slug em vez de inventar um', () => {
+		// Um item inventado viraria `SB-UNKNOWN-SLUG`, e a mensagem apontaria para
+		// um slug que ninguém escreveu.
+		const normalized = normalizeSidebar({
+			guides: [{ label: { 'pt-BR': 'A', en: 'A', es: 'A' }, items: [{ children: ['guides/a'] }, { slug: 7 }] }],
+		});
+
+		expect(normalized.guides[0].items).toEqual([]);
+	});
+
+	it('grava a folha como string e só o nó com filhas como objeto', () => {
+		// O arquivo é versionado. Gravar todo item como objeto reescreveria as 45
+		// linhas no primeiro salvamento, e o diff da primeira operação de
+		// aninhamento esconderia a operação.
+		expect(serializeItems([node('guides/a'), node('guides/b', [node('guides/c')])])).toEqual([
+			'guides/a',
+			{ slug: 'guides/b', children: ['guides/c'] },
+		]);
+	});
+
+	it('sobrevive à ida e volta sem mudar de forma', () => {
+		const items = [node('guides/a'), node('guides/b', [node('guides/c', [node('guides/d')])])];
+		const roundtrip = normalizeSidebar({
+			guides: [{ label: { 'pt-BR': 'A', en: 'A', es: 'A' }, items: serializeItems(items) }],
+		});
+
+		expect(roundtrip.guides[0].items).toEqual(items);
 	});
 });
