@@ -19,6 +19,8 @@ import config from 'virtual:starlight/user-config';
 import SidebarAccount from './auth/SidebarAccount.astro';
 import { serverFeatures } from '../config/deploy';
 import { sectionsOf } from '../lib/nav/top-nav';
+import { loadRegistry } from '../lib/versions/load';
+import { resolvePath, versionedPath } from '../lib/versions/registry';
 
 const route = Astro.locals.starlightRoute;
 // A árvore completa vem do middleware de rota: aqui `route.sidebar` já foi
@@ -33,6 +35,12 @@ const homeLabel =
 	route?.lang?.startsWith('es') ? 'Inicio' : route?.lang?.startsWith('en') ? 'Home' : 'Início';
 const menuLabel =
 	route?.lang?.startsWith('es') ? 'Menú' : route?.lang?.startsWith('en') ? 'Menu' : 'Menu';
+
+// Versões: `selectable` já exclui rascunho e arquivada. Cada opção é um link
+// para a mesma página na outra versão, então o seletor funciona sem JavaScript.
+const versions = loadRegistry();
+const resolvedVersion = resolvePath(Astro.url.pathname, versions);
+const activeVersion = resolvedVersion.version;
 
 const shouldRenderSearch =
 	config.pagefind || config.components.Search !== '@astrojs/starlight/components/Search.astro';
@@ -58,6 +66,40 @@ const shouldRenderSearch =
 
 	<nav class="portal-header__nav" id="portal-nav" aria-label={menuLabel} data-nav>
 		<ul class="portal-nav__list">
+			{versions.selectable.length > 0 && (
+				<li>
+					<details class="portal-nav__menu portal-nav__version" data-nav-menu>
+						<summary class="portal-nav__link" aria-label="Versão da documentação">
+							<span>{activeVersion?.label ?? versions.selectable[0]?.label}</span>
+							<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+								<path d="m6 9 6 6 6-6" />
+							</svg>
+						</summary>
+
+						<div class="portal-nav__panel">
+							<div class="portal-nav__section">
+								<p class="portal-nav__section-title">Versão</p>
+								<ul>
+									{versions.selectable.map((version) => (
+										<li>
+											<a
+												href={versionedPath(resolvedVersion.path, version, versions)}
+												aria-current={version.id === activeVersion?.id ? 'page' : undefined}
+											>
+												{version.label}
+												{version.status !== 'current' && (
+													<span class="portal-nav__badge">{version.status}</span>
+												)}
+											</a>
+										</li>
+									))}
+								</ul>
+							</div>
+						</div>
+					</details>
+				</li>
+			)}
+
 			<li>
 				<a class="portal-nav__link" href={homeHref} aria-current={isHome ? 'page' : undefined}>
 					{homeLabel}
@@ -192,7 +234,9 @@ const shouldRenderSearch =
 	.portal-nav__list {
 		display: flex;
 		align-items: center;
-		justify-content: center;
+		/* Alinhado ao início para que o seletor de versão fique encostado no nome
+		   do portal, e não flutuando no meio do cabeçalho. */
+		justify-content: flex-start;
 		gap: 0.15rem;
 		margin: 0;
 		padding: 0;
@@ -318,6 +362,13 @@ const shouldRenderSearch =
 		border-radius: 999px;
 		background: var(--sl-color-gray-5);
 		color: var(--sl-color-gray-1);
+	}
+
+	/* Moldura marca o item como controle, e não como mais um link de navegação. */
+	.portal-nav__version > summary {
+		font-weight: 500;
+		border: 1px solid var(--sl-color-gray-5);
+		margin-inline-end: 0.5rem;
 	}
 
 	.portal-header__actions {
