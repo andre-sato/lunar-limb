@@ -24,10 +24,11 @@ entrada → guardrails → recuperação → autorização → contexto → mode
         → guardrails de saída → validação de citação → resposta
 ```
 
-Sem `ANTHROPIC_API_KEY` no ambiente, a etapa do modelo não roda e a resposta são
-os trechos com um resumo extrativo. Não é modo degradado: é a configuração
-padrão, e a única **imune por construção** a alucinação e a injeção indireta,
-porque não há nada a instruir.
+Sem `ANTHROPIC_API_KEY` nem `GEMINI_API_KEY` no ambiente, a etapa do modelo não
+roda e a resposta são os trechos com um resumo extrativo. Não é modo
+degradado: é a configuração padrão, e a única **imune por construção** a
+alucinação e a injeção indireta, porque não há nada a instruir. Quando as duas
+chaves estão presentes, Anthropic tem prioridade.
 
 ### As decisões que valem registro
 

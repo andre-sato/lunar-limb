@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
 import { jsonResponse, requireAuthUser, readJsonObject } from '../../../lib/auth/api';
 import { recordAudit } from '../../../lib/auth/audit';
-import { canGenerate, loadChatConfig, providerApiKey } from '../../../lib/chat/config';
-import { anthropicModel } from '../../../lib/chat/models';
+import { canGenerate, loadChatConfig, modelFor, resolveProvider } from '../../../lib/chat/config';
+import { chatModelFor } from '../../../lib/chat/models';
 import { createAssistant } from '../../../lib/chat/service';
 import { can } from '../../../lib/auth/permissions';
 import { normalizeLocale } from '../../../lib/chat/retrieval';
@@ -85,9 +85,11 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 	try {
 		// O modelo entra no pipeline só quando há credencial no ambiente e a
 		// redação está ligada. Sem isso, o mesmo pipeline devolve os trechos.
-		const model = canGenerate(config)
-			? anthropicModel({ apiKey: providerApiKey(), model: config.model, effort: 'low' })
-			: undefined;
+		const provider = resolveProvider();
+		const model =
+			canGenerate(config) && provider
+				? chatModelFor(provider.provider, { apiKey: provider.apiKey, model: modelFor(config, provider.provider), effort: 'low' })
+				: undefined;
 
 		// O índice de confiança é lido uma vez e consultado em memória: ele reordena
 		// os trechos e decide se a resposta sai com aviso de verificação vencida.

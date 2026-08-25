@@ -17,8 +17,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { recordAudit } from '../auth/audit';
-import { canGenerate, loadChatConfig, providerApiKey } from '../chat/config';
-import { anthropicModel } from '../chat/models';
+import { canGenerate, loadChatConfig, modelFor, resolveProvider } from '../chat/config';
+import { chatModelFor } from '../chat/models';
 import { collectHealth } from '../health/collect';
 import { listSnapshots, snapshotNearest } from '../health/snapshots';
 import { research } from './researcher';
@@ -148,9 +148,14 @@ export async function runTask(task: DocumentationTask, options: RunOptions): Pro
 		run.steps.push(entry);
 
 		const chatConfig = await loadChatConfig().catch(() => null);
+		const provider = resolveProvider();
 		const model =
-			chatConfig && canGenerate(chatConfig)
-				? anthropicModel({ apiKey: providerApiKey(), model: chatConfig.model, effort: 'medium' })
+			chatConfig && canGenerate(chatConfig) && provider
+				? chatModelFor(provider.provider, {
+						apiKey: provider.apiKey,
+						model: modelFor(chatConfig, provider.provider),
+						effort: 'medium',
+					})
 				: undefined;
 
 		const writerResult = await write(task, researchResult, workspace, { model });

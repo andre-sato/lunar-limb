@@ -49,6 +49,7 @@
 		"@astrojs/react": "^6.0.2",
 		"@astrojs/starlight": "^0.41.3",
 		"@astrojs/starlight-docsearch": "^0.7.0",
+		"@google/genai": "^2.18.0",
 		"@inox-tools/star-warp": "^2.0.0",
 		"@monaco-editor/react": "^4.7.0",
 		"@supabase/ssr": "^0.12.4",

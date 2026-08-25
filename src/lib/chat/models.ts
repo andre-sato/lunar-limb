@@ -2,9 +2,11 @@
  * Abstração de provedor de modelo (§58) e adaptadores.
  *
  * O chatbot fala com a interface `ChatModel`; trocar de provedor não toca no
- * pipeline nem nos guardrails. Dois adaptadores acompanham:
+ * pipeline nem nos guardrails. Três adaptadores acompanham:
  *
  *  - `anthropicModel` — usa o SDK oficial, com a chave do próprio portal.
+ *  - `geminiModel` — alternativa gratuita (Gemini API tem tier grátis), mesmo
+ *    contrato `ChatModel`.
  *  - `retrievalOnlyModel` — sem chave configurada, devolve os trechos
  *    encontrados com as fontes, sem prosa gerada.
  *
@@ -15,6 +17,8 @@
  */
 
 import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenAI } from '@google/genai';
+import type { ChatProvider } from './config';
 import type { ChatModel, ChatModelRequest, ChatModelResponse } from './types';
 
 /**
@@ -106,6 +110,86 @@ export function anthropicModel(options: AnthropicModelOptions): ChatModel {
 			};
 		},
 	};
+}
+
+export interface GeminiModelOptions {
+	apiKey: string;
+	model: string;
+	temperature?: number;
+}
+
+/**
+ * Adaptador Gemini — alternativa gratuita ao Anthropic (§58).
+ *
+ * Duas diferenças de vocabulário com o resto do pipeline, ambas resolvidas
+ * aqui e não vazadas para fora deste arquivo: o histórico usa o papel `model`
+ * em vez de `assistant`, e não existe mensagem de sistema na conversa — a
+ * instrução vai à parte, em `systemInstruction`.
+ */
+export function geminiModel(options: GeminiModelOptions): ChatModel {
+	const configured = options.apiKey.trim() !== '';
+	const client = configured ? new GoogleGenAI({ apiKey: options.apiKey }) : null;
+
+	return {
+		name: options.model,
+
+		isConfigured: () => configured,
+
+		async generate(request: ChatModelRequest): Promise<ChatModelResponse> {
+			if (!client) throw new Error('Modelo sem credencial configurada.');
+
+			const history = request.messages.slice(0, -1).map((message) => ({
+				role: message.role === 'assistant' ? 'model' : 'user',
+				parts: [{ text: message.content }],
+			}));
+			const question = request.messages.at(-1)?.content ?? '';
+
+			const chat = client.chats.create({
+				model: options.model,
+				history,
+				config: {
+					systemInstruction: request.systemPrompt,
+					maxOutputTokens: request.maxOutputTokens,
+					temperature: options.temperature ?? request.temperature,
+				},
+			});
+
+			const response = await chat.sendMessage({ message: question });
+
+			// Bloqueio de segurança do próprio provedor: sem candidato, `response.text`
+			// lança em vez de devolver string vazia. Checar antes evita que uma recusa
+			// do Gemini vire erro 500 em vez de uma resposta educada — mesmo cuidado do
+			// `stop_reason === 'refusal'` no adaptador Anthropic, acima.
+			const blocked =
+				response.promptFeedback?.blockReason != null || response.candidates?.[0]?.finishReason === 'SAFETY';
+			if (blocked) {
+				return { text: 'Não posso responder a esse pedido.', model: options.model };
+			}
+
+			return {
+				text: (response.text ?? '').trim(),
+				model: options.model,
+				usage: {
+					inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
+					outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
+				},
+			};
+		},
+	};
+}
+
+export interface ChatModelOptions {
+	apiKey: string;
+	model: string;
+	effort?: 'low' | 'medium' | 'high';
+	temperature?: number;
+}
+
+/** Escolhe o adaptador pelo provedor resolvido em `resolveProvider` (config.ts). */
+export function chatModelFor(provider: ChatProvider, options: ChatModelOptions): ChatModel {
+	return provider === 'gemini'
+		? geminiModel({ apiKey: options.apiKey, model: options.model, temperature: options.temperature })
+		: anthropicModel(options);
 }
 
 /**
